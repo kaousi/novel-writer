@@ -61,6 +61,21 @@ generate_commands() {
     script_command=$(printf '%s\n' "$file_content" | awk -v sv="$script_variant" '/^[[:space:]]*'"$script_variant"':[[:space:]]*/ {sub(/^[[:space:]]*'"$script_variant"':[[:space:]]*/, ""); print; exit}')
 
     if [[ -z $script_command ]]; then
+      # 对于 Python 变体，尝试从 sh 脚本推导对应的 python 路径
+      if [[ "$script_variant" == "py" ]]; then
+        sh_line=$(printf '%s\n' "$file_content" | awk '/^[[:space:]]*sh:[[:space:]]*/ {sub(/^[[:space:]]*sh:[[:space:]]*/, ""); print; exit}')
+        if [[ -n $sh_line ]]; then
+          sh_path=${sh_line%% *}
+          sh_args=${sh_line#*$sh_path}
+          # 将 bash 路径转换为 python 路径，并将扩展名 .sh 改为 .py
+          py_path=${sh_path/\/bash\//\/python\/}
+          py_path=${py_path%.sh}.py
+          script_command="$py_path$sh_args"
+        fi
+      fi
+    fi
+
+    if [[ -z $script_command ]]; then
       echo "    ⚠️  警告: $template 中未找到 $script_variant 脚本" >&2
       script_command="echo 'Missing script command for $script_variant'"
     fi
@@ -169,6 +184,12 @@ copy_support_files() {
         if [[ -d "$PROJECT_ROOT/scripts/powershell" ]]; then
           cp -r "$PROJECT_ROOT/scripts/powershell" "$spec_dir/scripts/"
           echo "    📁 复制 scripts/powershell/ → .specify/scripts/"
+        fi
+        ;;
+      py)
+        if [[ -d "$PROJECT_ROOT/scripts/python" ]]; then
+          cp -r "$PROJECT_ROOT/scripts/python" "$spec_dir/scripts/"
+          echo "    📁 复制 scripts/python/ → .specify/scripts/"
         fi
         ;;
     esac
@@ -293,7 +314,7 @@ build_variant() {
 
 # 支持的平台和脚本类型
 ALL_AGENTS=(claude gemini cursor windsurf roocode copilot qwen opencode codex kilocode auggie codebuddy q)
-ALL_SCRIPTS=(sh ps)
+ALL_SCRIPTS=(sh ps py)
 
 # 解析命令行参数
 AGENTS=()
