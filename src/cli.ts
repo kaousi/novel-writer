@@ -133,6 +133,7 @@ program
         '.specify/scripts',
         '.specify/scripts/bash',
         '.specify/scripts/powershell',
+        '.specify/scripts/python',
         '.specify/templates',
         'stories',
         'spec',
@@ -269,16 +270,39 @@ program
       if (await fs.pathExists(scriptsDir) && !await fs.pathExists(path.join(projectPath, '.specify', 'scripts'))) {
         const userScriptsDir = path.join(projectPath, '.specify', 'scripts');
         await fs.copy(scriptsDir, userScriptsDir);
+      }
 
-        // 设置 bash 脚本执行权限
-        const bashDir = path.join(userScriptsDir, 'bash');
-        if (await fs.pathExists(bashDir)) {
-          const bashFiles = await fs.readdir(bashDir);
-          for (const file of bashFiles) {
-            if (file.endsWith('.sh')) {
-              const filePath = path.join(bashDir, file);
-              await fs.chmod(filePath, 0o755);
-            }
+      // 确保脚本具有可执行权限（无论来源于构建产物还是备份复制）
+      const userScriptsRoot = path.join(projectPath, '.specify', 'scripts');
+
+      // 如果缺少 python 目录，补充复制
+      const packagePythonDir = path.join(scriptsDir, 'python');
+      const userPythonDir = path.join(userScriptsRoot, 'python');
+      if (await fs.pathExists(packagePythonDir) && !await fs.pathExists(userPythonDir)) {
+        await fs.ensureDir(userPythonDir);
+        await fs.copy(packagePythonDir, userPythonDir);
+      }
+
+      // 设置 bash 脚本执行权限
+      const bashDir = path.join(userScriptsRoot, 'bash');
+      if (await fs.pathExists(bashDir)) {
+        const bashFiles = await fs.readdir(bashDir);
+        for (const file of bashFiles) {
+          if (file.endsWith('.sh')) {
+            const filePath = path.join(bashDir, file);
+            await fs.chmod(filePath, 0o755);
+          }
+        }
+      }
+
+      // 设置 python 脚本执行权限
+      const pyDir = path.join(userScriptsRoot, 'python');
+      if (await fs.pathExists(pyDir)) {
+        const pyFiles = await fs.readdir(pyDir);
+        for (const file of pyFiles) {
+          if (file.endsWith('.py')) {
+            const filePath = path.join(pyDir, file);
+            await fs.chmod(filePath, 0o755);
           }
         }
       }
